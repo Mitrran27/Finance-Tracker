@@ -7,6 +7,7 @@
   import { parseList } from '$lib/parseList.js';
 
   let bills = [], debts = [], commitments = [], loading = true;
+  let cycle = null;   // { start, next_reset } — the list resets on the 29th
   let showForm = false, editing = null;
   let showBulk = false, bulkText = '';
   let showSettled = false;
@@ -18,8 +19,9 @@
   async function load() {
     loading = true;
     try {
-      [bills, debts, commitments] = await Promise.all([
+      [bills, debts, commitments, cycle] = await Promise.all([
         api.get('/bills'), api.get('/debts').catch(() => []), api.get('/commitments').catch(() => []),
+        api.get('/bills/cycle').catch(() => null),
       ]);
     }
     catch(e) { showToast(e.message, 'error'); }
@@ -103,13 +105,14 @@
   $: settled   = bills.filter(b => b.settled);
   $: totalOwed = unsettled.reduce((s,b) => s + Number(b.amount), 0);
   $: overdue   = unsettled.filter(b => b.due_date && b.due_date.slice(0,10) < today());
-  $: thisMonth = today().slice(0,7);
-  $: paidThisMonth = settled.filter(b => b.settled_at?.slice(0,7) === thisMonth).reduce((s,b) => s + Number(b.amount), 0);
+  // Everything settled belongs to the current cycle — older ones are reset on the 29th
+  $: paidThisMonth = settled.reduce((s,b) => s + Number(b.amount), 0);
+  const fmtDay = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
 </script>
 
 <div class="fade-in space">
   <div class="page-hdr">
-    <p class="count">{unsettled.length} unsettled · {settled.length} settled</p>
+    <p class="count">{unsettled.length} unsettled · {settled.length} settled{#if cycle} · 🔄 resets {fmtDay(cycle.next_reset)}{/if}</p>
     <div class="hdr-actions">
       <button class="btn-secondary" on:click={() => showBulk = true}>Paste a list</button>
       <button class="btn-primary" on:click={openAdd}>+ Add Expense</button>

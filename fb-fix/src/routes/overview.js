@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import sql from '../db/client.js';
 import { authenticate } from '../middleware/auth.js';
+import { resetBills } from '../services/billReset.js';
 
 const router = Router();
 router.use(authenticate);
@@ -8,6 +9,7 @@ router.use(authenticate);
 router.get('/', async (req, res) => {
   try {
     const uid = req.userId;
+    await resetBills(uid).catch(() => {});
 
     const [banks, txSummary, ccSummary, catSpend, monthly, upcomingEvents, recentNotes, fileCount, unreadCount, bills, debts] =
       await Promise.all([

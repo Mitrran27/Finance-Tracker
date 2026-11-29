@@ -10,7 +10,7 @@
   let showCleared = false;
   let expanded = {};
 
-  let fName = '', fAmount = '', fDetails = '';
+  let fName = '', fAmount = '', fDetails = '', fDue = '';
 
   // Record a payment by hand
   let showPay = false, paying = null;
@@ -26,12 +26,12 @@
   }
 
   function openAdd() {
-    editing = null; fName = ''; fAmount = ''; fDetails = '';
+    editing = null; fName = ''; fAmount = ''; fDetails = ''; fDue = '';
     showForm = true;
   }
 
   function openEdit(d) {
-    editing = d; fName = d.name; fAmount = d.amount; fDetails = d.details || '';
+    editing = d; fName = d.name; fAmount = d.amount; fDetails = d.details || ''; fDue = d.due_date || '';
     showForm = true;
   }
 
@@ -39,7 +39,7 @@
     const amount = parseFloat(fAmount);
     if (!fName.trim()) return showToast('Enter who or what the debt is for', 'error');
     if (isNaN(amount)) return showToast('Enter an amount', 'error');
-    const body = { name: fName, amount, details: fDetails || null };
+    const body = { name: fName, amount, details: fDetails || null, due_date: fDue || null };
     try {
       if (editing) await api.patch(`/debts/${editing.id}`, body);
       else await api.post('/debts', body);
@@ -135,6 +135,7 @@
             <button class="check" on:click={() => toggleCleared(d)} title="Mark as cleared" aria-label="Mark {d.name} as cleared"></button>
             <div class="info">
               <p class="name">{d.name}</p>
+              {#if d.due_date}<p class="details">🔔 Pay by {d.due_date}</p>{/if}
               {#if d.details}<p class="details">{d.details}</p>{/if}
               {#if Number(d.paid) > 0}
                 <div class="progress"><div class="bar" style="width:{pct(d)}%"></div></div>
@@ -212,6 +213,10 @@
   <div class="form-group">
     <label for="debt-amt">Total amount owed (RM)</label>
     <input id="debt-amt" class="input-field" type="number" step="0.01" placeholder="0.00" bind:value={fAmount}>
+  </div>
+  <div class="form-group">
+    <label for="debt-due">Pay by (optional — for reminders)</label>
+    <input id="debt-due" class="input-field" type="date" bind:value={fDue}>
   </div>
   <div class="form-group">
     <label for="debt-details">Details (optional)</label>

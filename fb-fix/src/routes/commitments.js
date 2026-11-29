@@ -35,14 +35,17 @@ router.get('/', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Day of month 1–31, or null
+const dueDay = v => { const n = parseInt(v, 10); return n >= 1 && n <= 31 ? n : null; };
+
 router.post('/', async (req, res) => {
   try {
-    const { name, type, amount, end_date, details, debt_id } = req.body;
+    const { name, type, amount, end_date, details, debt_id, due_day } = req.body;
     if (!name || !String(name).trim()) return res.status(400).json({ error: 'name is required' });
     if (amount == null || isNaN(Number(amount))) return res.status(400).json({ error: 'amount is required' });
     const [c] = await sql`
-      INSERT INTO commitments (user_id, name, type, amount, end_date, details, debt_id)
-      VALUES (${req.userId}, ${String(name).trim()}, ${type || null}, ${Number(amount)}, ${end_date || null}, ${details || null}, ${debt_id || null})
+      INSERT INTO commitments (user_id, name, type, amount, end_date, details, debt_id, due_day)
+      VALUES (${req.userId}, ${String(name).trim()}, ${type || null}, ${Number(amount)}, ${end_date || null}, ${details || null}, ${debt_id || null}, ${dueDay(due_day)})
       RETURNING *
     `;
     res.status(201).json(shape(c));
@@ -51,7 +54,7 @@ router.post('/', async (req, res) => {
 
 router.patch('/:id', async (req, res) => {
   try {
-    const { name, type, amount, end_date, details, debt_id } = req.body;
+    const { name, type, amount, end_date, details, debt_id, due_day } = req.body;
     // type / end_date / details / debt_id may be explicitly cleared with null
     const has = k => Object.prototype.hasOwnProperty.call(req.body, k);
     const [old] = await sql`SELECT debt_id FROM commitments WHERE id = ${req.params.id} AND user_id = ${req.userId}`;
@@ -63,7 +66,8 @@ router.patch('/:id', async (req, res) => {
         type     = CASE WHEN ${has('type')}     THEN ${type || null}           ELSE type END,
         end_date = CASE WHEN ${has('end_date')} THEN ${end_date || null}::date ELSE end_date END,
         details  = CASE WHEN ${has('details')}  THEN ${details || null}        ELSE details END,
-        debt_id  = CASE WHEN ${has('debt_id')}  THEN ${debt_id || null}::int   ELSE debt_id END
+        debt_id  = CASE WHEN ${has('debt_id')}  THEN ${debt_id || null}::int   ELSE debt_id END,
+        due_day  = CASE WHEN ${has('due_day')}  THEN ${dueDay(due_day)}::smallint ELSE due_day END
       WHERE id = ${req.params.id} AND user_id = ${req.userId}
       RETURNING *
     `;

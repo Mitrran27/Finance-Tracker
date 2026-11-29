@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { api } from '$lib/api.js';
   import { user, showToast } from '$lib/stores.js';
+  import PushToggle from '$lib/components/PushToggle.svelte';
 
   let name = '', loading = false;
 
@@ -118,6 +119,17 @@
         {loading ? 'Saving…' : 'Save Profile'}
       </button>
     </div>
+  </div>
+
+  <!-- Push notifications -->
+  <div class="glass section">
+    <h3 class="section-title"><span class="icon">📲</span> Push Notifications</h3>
+    <p class="hint">
+      Reminders for expenses, debts, goals, credit cards, calendar events, to-dos and commitments as they come due —
+      delivered to this phone or computer even when DuitFlow is closed. Turn it on separately on each device you use.
+      Expenses reset to unsettled on the <strong>29th</strong> of every month.
+    </p>
+    <PushToggle />
   </div>
 
   <!-- Reminder Emails -->

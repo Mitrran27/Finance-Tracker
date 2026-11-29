@@ -1,6 +1,7 @@
 <script>
   import '../app.css';
   import { onMount, onDestroy } from 'svelte';
+  import { syncPush } from '$lib/push.js';
   import { goto } from '$app/navigation';
   import { page } from '$app/stores';
   import { user } from '$lib/stores.js';
@@ -61,6 +62,7 @@
       try {
         const data = await api.get('/auth/me');
         user.set(data.user);
+        syncPush();
       } catch {
         localStorage.removeItem('token');
         user.set(null);

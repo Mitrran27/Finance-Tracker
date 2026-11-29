@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import sql from '../db/client.js';
 import { authenticate } from '../middleware/auth.js';
+import { resetBills } from '../services/billReset.js';
 
 const router = Router();
 router.use(authenticate);
@@ -30,6 +31,7 @@ async function ammaBill(userId) {
 
 router.get('/', async (req, res) => {
   try {
+    await resetBills(req.userId);
     const bill = await ammaBill(req.userId);
     const transfers = await sql`
       SELECT * FROM mom_transfers WHERE user_id = ${req.userId}

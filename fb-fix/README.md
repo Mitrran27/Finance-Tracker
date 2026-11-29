@@ -160,3 +160,31 @@ localStorage.setItem('token', token);
 // Load overview
 const data = await get('/overview');
 ```
+
+---
+
+## Push notifications & monthly Expenses reset
+
+The server sends Web Push reminders (they work even when the PWA is closed) for
+Expenses, Debts, Goals, Credit Cards, Calendar events, to-dos and Commitments, and
+resets the Expenses list on the **29th** of each month. It runs every hour and on startup;
+each reminder is sent once (`notification_log`), only between 08:00 and 22:00.
+
+Add to `.env` (and to your host's environment variables):
+
+```
+VAPID_PUBLIC_KEY=...      # npx web-push generate-vapid-keys
+VAPID_PRIVATE_KEY=...
+VAPID_SUBJECT=mailto:you@example.com   # optional
+APP_TZ=Asia/Kuala_Lumpur               # timezone for "today", reminders and the reset
+CRON_SECRET=some_long_random_string    # for POST /api/cron/run
+```
+
+Keep the same VAPID keys forever — changing them invalidates every device's subscription.
+
+If your host sleeps when idle, have an external scheduler (e.g. cron-job.org) call
+`POST /api/cron/run` hourly with header `x-cron-secret: <CRON_SECRET>`.
+The Expenses reset also happens on its own the first time the list is opened after the 29th.
+
+Each device turns notifications on in **Settings → Push Notifications**.
+On iPhone/iPad (iOS 16.4+) the app must be added to the Home Screen first.

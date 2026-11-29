@@ -12,13 +12,16 @@ router.get('/cards', async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// Day of month 1–31, or null
+const dueDay = v => { const n = parseInt(v, 10); return n >= 1 && n <= 31 ? n : null; };
+
 router.post('/cards', async (req, res) => {
   try {
-    const { name, credit_limit = 0, outstanding = 0 } = req.body;
+    const { name, credit_limit = 0, outstanding = 0, due_day } = req.body;
     if (!name) return res.status(400).json({ error: 'name is required' });
     const [card] = await sql`
-      INSERT INTO credit_cards (user_id, name, credit_limit, outstanding)
-      VALUES (${req.userId}, ${name}, ${credit_limit}, ${outstanding}) RETURNING *
+      INSERT INTO credit_cards (user_id, name, credit_limit, outstanding, due_day)
+      VALUES (${req.userId}, ${name}, ${credit_limit}, ${outstanding}, ${dueDay(due_day)}) RETURNING *
     `;
     res.status(201).json(card);
   } catch (err) { res.status(500).json({ error: err.message }); }
@@ -26,14 +29,16 @@ router.post('/cards', async (req, res) => {
 
 router.patch('/cards/:id', async (req, res) => {
   try {
-    const { name, credit_limit, outstanding } = req.body;
+    const { name, credit_limit, outstanding, due_day } = req.body;
+    const has = k => Object.prototype.hasOwnProperty.call(req.body, k);
     const [old] = await sql`SELECT * FROM credit_cards WHERE id = ${req.params.id} AND user_id = ${req.userId}`;
     if (!old) return res.status(404).json({ error: 'Card not found' });
     const [card] = await sql`
       UPDATE credit_cards SET
         name         = COALESCE(${name         ?? null}, name),
         credit_limit = COALESCE(${credit_limit ?? null}, credit_limit),
-        outstanding  = COALESCE(${outstanding  ?? null}, outstanding)
+        outstanding  = COALESCE(${outstanding  ?? null}, outstanding),
+        due_day      = CASE WHEN ${has('due_day')} THEN ${dueDay(due_day)}::smallint ELSE due_day END
       WHERE id = ${req.params.id} AND user_id = ${req.userId} RETURNING *
     `;
     const amountPaid = Number(old.outstanding) - Number(outstanding ?? old.outstanding);

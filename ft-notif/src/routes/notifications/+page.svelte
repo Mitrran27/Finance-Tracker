@@ -3,6 +3,7 @@
   import { api } from '$lib/api.js';
   import { showToast } from '$lib/stores.js';
   import FunLoader from '$lib/components/FunLoader.svelte';
+  import PushToggle from '$lib/components/PushToggle.svelte';
 
   let notifs=[], loading=true;
 
@@ -41,6 +42,8 @@
     {/if}
   </div>
 
+  <PushToggle compact />
+
   <div class="notif-list">
     {#if loading}
       <FunLoader />
@@ -53,7 +56,12 @@
         <div class="glass2 notif-row" class:unread={!n.is_read}>
           <div class="dot" class:dot-unread={!n.is_read}></div>
           <div class="notif-body">
-            <p class="notif-text">{n.text}</p>
+            {#if n.title}<p class="notif-title">{n.title}</p>{/if}
+            {#if n.link}
+              <a class="notif-text notif-link" href={n.link} on:click={() => !n.is_read && markRead(n.id)}>{n.text}</a>
+            {:else}
+              <p class="notif-text">{n.text}</p>
+            {/if}
             <p class="notif-date">{n.date?.split('T')[0] || ''}</p>
           </div>
           <div class="notif-actions">
@@ -79,6 +87,9 @@
   .dot-unread{background:var(--accent);}
   .notif-body{flex:1;min-width:0;}
   .notif-text{font-size:13px;line-height:1.4;}
+  .notif-title{font-size:13px;font-weight:600;margin-bottom:2px;}
+  .notif-link{display:block;color:inherit;text-decoration:none;}
+  .notif-link:hover{color:var(--accent);}
   .notif-date{font-size:11px;color:var(--text2);margin-top:3px;}
   .notif-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;}
   .read-btn{background:none;border:none;cursor:pointer;color:var(--accent);font-size:12px;font-weight:600;}

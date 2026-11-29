@@ -19,7 +19,8 @@
   let items = [], banks = [], debts = [], loading = true;
   let showForm = false, editing = null;
 
-  let fName = '', fType = 'car', fAmount = '', fEnd = '', fDetails = '', fDebt = '';
+  let fName = '', fType = 'car', fAmount = '', fEnd = '', fDetails = '', fDebt = '', fDueDay = '';
+  const ordinal = n => n + (['th','st','nd','rd'][(n % 100 - 20) % 10] || ['th','st','nd','rd'][n % 100] || 'th');
 
   // Paying adds an expense transaction linked to the commitment
   let showPay = false, paying = null;
@@ -58,13 +59,13 @@
   }
 
   function openAdd() {
-    editing = null; fName = ''; fType = 'car'; fAmount = ''; fEnd = ''; fDetails = ''; fDebt = '';
+    editing = null; fName = ''; fType = 'car'; fAmount = ''; fEnd = ''; fDetails = ''; fDebt = ''; fDueDay = '';
     showForm = true;
   }
 
   function openEdit(c) {
     editing = c; fName = c.name; fType = c.type || 'other'; fAmount = c.amount;
-    fEnd = c.end_date || ''; fDetails = c.details || ''; fDebt = c.debt_id || '';
+    fEnd = c.end_date || ''; fDetails = c.details || ''; fDebt = c.debt_id || ''; fDueDay = c.due_day || '';
     showForm = true;
   }
 
@@ -72,7 +73,7 @@
     const amount = parseFloat(fAmount);
     if (!fName.trim()) return showToast('Enter a name for the commitment', 'error');
     if (isNaN(amount)) return showToast('Enter the monthly amount', 'error');
-    const body = { name: fName, type: fType, amount, end_date: fEnd || null, details: fDetails || null, debt_id: fDebt ? Number(fDebt) : null };
+    const body = { name: fName, type: fType, amount, end_date: fEnd || null, details: fDetails || null, debt_id: fDebt ? Number(fDebt) : null, due_day: fDueDay ? Number(fDueDay) : null };
     try {
       if (editing) await api.patch(`/commitments/${editing.id}`, body);
       else await api.post('/commitments', body);
@@ -156,6 +157,7 @@
               {:else}
                 <span class="status due">Not paid this month</span>
               {/if}
+              {#if c.due_day}<span>🔔 Due the {ordinal(c.due_day)}</span>{/if}
               {#if c.end_date}<span>Until {c.end_date}{left != null ? ` · ${left} month${left !== 1 ? 's' : ''} left` : ''}</span>{/if}
             </p>
             {#if c.details}<p class="details">{c.details}</p>{/if}
@@ -188,6 +190,13 @@
       <label for="cm-amt">Monthly amount (RM)</label>
       <input id="cm-amt" class="input-field" type="number" step="0.01" placeholder="0.00" bind:value={fAmount}>
     </div>
+  </div>
+  <div class="form-group">
+    <label for="cm-due">Payment due day (optional — for reminders)</label>
+    <select id="cm-due" class="input-field" bind:value={fDueDay}>
+      <option value="">— Not set —</option>
+      {#each Array.from({ length: 31 }, (_, i) => i + 1) as d}<option value={d}>{ordinal(d)} of the month</option>{/each}
+    </select>
   </div>
   <div class="form-group">
     <label for="cm-end">Ends on (optional)</label>

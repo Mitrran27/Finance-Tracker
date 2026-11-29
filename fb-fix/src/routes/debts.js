@@ -10,7 +10,7 @@ function day(d) {
   if (!(d instanceof Date)) return d;
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
-const shape = d => ({ ...d, cleared_at: day(d.cleared_at) });
+const shape = d => ({ ...d, cleared_at: day(d.cleared_at), due_date: day(d.due_date) });
 
 // Mark a debt cleared once its payments cover the amount, and un-clear it if they no longer do
 export async function refreshCleared(userId, debtId) {
@@ -90,12 +90,12 @@ router.get('/', async (req, res) => {
 
 router.post('/', async (req, res) => {
   try {
-    const { name, amount, details } = req.body;
+    const { name, amount, details, due_date } = req.body;
     if (!name || !String(name).trim()) return res.status(400).json({ error: 'name is required' });
     if (amount == null || isNaN(Number(amount))) return res.status(400).json({ error: 'amount is required' });
     const [debt] = await sql`
-      INSERT INTO debts (user_id, name, amount, details)
-      VALUES (${req.userId}, ${String(name).trim()}, ${Number(amount)}, ${details || null})
+      INSERT INTO debts (user_id, name, amount, details, due_date)
+      VALUES (${req.userId}, ${String(name).trim()}, ${Number(amount)}, ${details || null}, ${due_date || null})
       RETURNING *
     `;
     res.status(201).json(shape(debt));
@@ -104,13 +104,14 @@ router.post('/', async (req, res) => {
 
 router.patch('/:id', async (req, res) => {
   try {
-    const { name, amount, details, cleared } = req.body;
+    const { name, amount, details, cleared, due_date } = req.body;
     const has = k => Object.prototype.hasOwnProperty.call(req.body, k);
     const [debt] = await sql`
       UPDATE debts SET
         name       = COALESCE(${name ?? null}, name),
         amount     = COALESCE(${amount ?? null}, amount),
         details    = CASE WHEN ${has('details')} THEN ${details || null} ELSE details END,
+        due_date   = CASE WHEN ${has('due_date')} THEN ${due_date || null}::date ELSE due_date END,
         cleared    = COALESCE(${cleared ?? null}, cleared),
         cleared_at = CASE WHEN ${cleared ?? null}::boolean IS TRUE  THEN CURRENT_DATE
                           WHEN ${cleared ?? null}::boolean IS FALSE THEN NULL

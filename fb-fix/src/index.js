@@ -3,7 +3,10 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import swaggerUi from 'swagger-ui-express';
 import { swaggerSpec } from './swagger.js';
+import cron from 'node-cron';
 import { startReminderCron } from './reminder.js';
+import { ensureNotifySchema } from './db/notifySchema.js';
+import { runNotifications } from './jobs/notify.js';
 
 import authRoutes          from './routes/auth.js';
 import banksRoutes         from './routes/banks.js';
@@ -20,6 +23,8 @@ import billsRoutes         from './routes/bills.js';
 import debtsRoutes         from './routes/debts.js';
 import commitmentsRoutes   from './routes/commitments.js';
 import momRoutes           from './routes/mom.js';
+import pushRoutes          from './routes/push.js';
+import cronRoutes          from './routes/cron.js';
 
 dotenv.config();
 
@@ -71,6 +76,8 @@ app.use('/api/bills',         billsRoutes);
 app.use('/api/debts',         debtsRoutes);
 app.use('/api/commitments',   commitmentsRoutes);
 app.use('/api/mom',           momRoutes);
+app.use('/api/push',          pushRoutes);
+app.use('/api/cron',          cronRoutes);
 
 // ── Health ────────────────────────────────────────────────────────────────────
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
@@ -86,4 +93,12 @@ app.listen(PORT, () => {
   console.log(`📖 Swagger docs at   http://localhost:${PORT}/api/docs`);
   // Start daily reminder cron after server is ready
   startReminderCron();
+
+  // Push reminders + the monthly Expenses reset: once on startup, then every hour
+  ensureNotifySchema()
+    .then(() => runNotifications())
+    .catch(err => console.error('[notify] Startup run failed:', err.message));
+  cron.schedule('5 * * * *', () => {
+    runNotifications().catch(err => console.error('[notify] Hourly run failed:', err.message));
+  });
 });

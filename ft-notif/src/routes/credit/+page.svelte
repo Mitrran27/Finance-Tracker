@@ -15,7 +15,7 @@
   let stmtTxs=[], stmtLoading=false;
   let stmtFrom='', stmtTo='';
 
-  let fCardName='', fLimit='', fOutstanding='';
+  let fCardName='', fLimit='', fOutstanding='', fDueDay='', editingCard=null;
   let fTxCard='', fTxAmount='', fTxDesc='', fTxCat='Food', fTxDate=today();
   let outstandingInputs = {};  // partial payment input per card
   let paymentInputs = {};       // amount to pay input per card
@@ -46,14 +46,28 @@
     });
   }
 
+  function openAddCard() {
+    editingCard=null; fCardName=''; fLimit=''; fOutstanding=''; fDueDay='';
+    showAddCard=true;
+  }
+
+  function openEditCard(card) {
+    editingCard=card; fCardName=card.name; fLimit=card.credit_limit; fOutstanding=card.outstanding; fDueDay=card.due_day || '';
+    showAddCard=true;
+  }
+
   async function addCard() {
     if (!fCardName) return showToast('Enter card name','error');
+    const body = { name:fCardName, credit_limit:parseFloat(fLimit)||0, outstanding:parseFloat(fOutstanding)||0, due_day: fDueDay ? Number(fDueDay) : null };
     try {
-      await api.post('/credit/cards', { name:fCardName, credit_limit:parseFloat(fLimit)||0, outstanding:parseFloat(fOutstanding)||0 });
-      showToast('Card added!'); showAddCard=false; fCardName=''; fLimit=''; fOutstanding='';
+      if (editingCard) await api.patch(`/credit/cards/${editingCard.id}`, body);
+      else await api.post('/credit/cards', body);
+      showToast(editingCard ? 'Card updated!' : 'Card added!'); showAddCard=false; editingCard=null;
       load();
     } catch(e) { showToast(e.message,'error'); }
   }
+
+  const ordinal = n => n + (['th','st','nd','rd'][(n % 100 - 20) % 10] || ['th','st','nd','rd'][n % 100] || 'th');
 
   async function updateOutstanding(card, val) {
     try {
@@ -311,7 +325,7 @@
     <div class="page-hdr">
       <p class="count">{cards.length} card{cards.length!==1?'s':''}</p>
       <div class="btn-row">
-        <button class="btn-primary" on:click={() => showAddCard=true}>+ Add Card</button>
+        <button class="btn-primary" on:click={openAddCard}>+ Add Card</button>
         {#if cards.length > 0}
           <button class="btn-secondary" on:click={() => showAddTx=true}>Add Transaction</button>
         {/if}
@@ -328,6 +342,9 @@
             <div class="cc-top-actions">
               <button class="stmt-btn-sm" on:click={() => openStatement(card)} title="View Statement">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              </button>
+              <button class="icon-btn-cc" on:click={() => openEditCard(card)} title="Edit card">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               </button>
               <button class="icon-btn-cc" on:click={() => deleteCard(card.id)} title="Delete">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
@@ -374,6 +391,7 @@
               <div class="progress-bar" style="width:{Math.min((card.outstanding/card.credit_limit)*100,100)}%;background:{card.outstanding/card.credit_limit>.8?'var(--danger)':'var(--accent)'}"></div>
             </div>
             <p class="cc-used">{fmt(card.outstanding)} / {fmt(card.credit_limit)}</p>
+            <p class="cc-used">{card.due_day ? `🔔 Payment due on the ${ordinal(card.due_day)} of each month` : 'No payment due day — edit the card to get reminders'}</p>
           </div>
         </div>
       {:else}
@@ -467,13 +485,19 @@
 {/if}
 
 <!-- Add Card Modal -->
-<Modal title="Add Credit Card" bind:show={showAddCard} onClose={() => showAddCard=false}>
+<Modal title={editingCard ? 'Edit Credit Card' : 'Add Credit Card'} bind:show={showAddCard} onClose={() => showAddCard=false}>
   <div class="form-group"><label for="card-name">Card Name</label><input id="card-name" class="input-field" placeholder="Visa Gold" bind:value={fCardName}></div>
   <div class="form-group"><label for="card-limit">Credit Limit</label><input id="card-limit" class="input-field" type="number" step="0.01" placeholder="5000" bind:value={fLimit}></div>
   <div class="form-group"><label for="card-out">Current Outstanding</label><input id="card-out" class="input-field" type="number" step="0.01" placeholder="0" bind:value={fOutstanding}></div>
+  <div class="form-group"><label for="card-due">Payment due day (optional — for reminders)</label>
+    <select id="card-due" class="input-field" bind:value={fDueDay}>
+      <option value="">— Not set —</option>
+      {#each Array.from({ length: 31 }, (_, i) => i + 1) as d}<option value={d}>{ordinal(d)} of the month</option>{/each}
+    </select>
+  </div>
   <div class="modal-actions">
     <button class="btn-secondary" on:click={() => showAddCard=false}>Cancel</button>
-    <button class="btn-primary" on:click={addCard}>Add Card</button>
+    <button class="btn-primary" on:click={addCard}>{editingCard ? 'Save' : 'Add Card'}</button>
   </div>
 </Modal>
 
