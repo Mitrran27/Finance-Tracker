@@ -6,6 +6,7 @@ import { swaggerSpec } from './swagger.js';
 import cron from 'node-cron';
 import { startReminderCron } from './reminder.js';
 import { ensureNotifySchema } from './db/notifySchema.js';
+import { ensureInvestmentsSchema } from './db/investSchema.js';
 import { runNotifications } from './jobs/notify.js';
 
 import authRoutes          from './routes/auth.js';
@@ -23,6 +24,7 @@ import billsRoutes         from './routes/bills.js';
 import debtsRoutes         from './routes/debts.js';
 import commitmentsRoutes   from './routes/commitments.js';
 import momRoutes           from './routes/mom.js';
+import investmentsRoutes   from './routes/investments.js';
 import pushRoutes          from './routes/push.js';
 import cronRoutes          from './routes/cron.js';
 
@@ -76,6 +78,7 @@ app.use('/api/bills',         billsRoutes);
 app.use('/api/debts',         debtsRoutes);
 app.use('/api/commitments',   commitmentsRoutes);
 app.use('/api/mom',           momRoutes);
+app.use('/api/investments',   investmentsRoutes);
 app.use('/api/push',          pushRoutes);
 app.use('/api/cron',          cronRoutes);
 
@@ -93,6 +96,9 @@ app.listen(PORT, () => {
   console.log(`📖 Swagger docs at   http://localhost:${PORT}/api/docs`);
   // Start daily reminder cron after server is ready
   startReminderCron();
+
+  // Make sure the investments table exists (safe to run every start)
+  ensureInvestmentsSchema().catch(err => console.error('[investments] Schema check failed:', err.message));
 
   // Push reminders + the monthly Expenses reset: once on startup, then every hour
   ensureNotifySchema()

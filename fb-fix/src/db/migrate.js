@@ -1,5 +1,6 @@
 import sql from './client.js';
 import { ensureNotifySchema } from './notifySchema.js';
+import { ensureInvestmentsSchema } from './investSchema.js';
 
 async function migrate() {
   await sql`
@@ -265,6 +266,7 @@ try {
 } catch (e) {}
 
   await ensureNotifySchema();
+  await ensureInvestmentsSchema();
 
   console.log('✅ All tables created successfully.');
   process.exit(0);
